@@ -20,11 +20,19 @@ EXTRA_FILES = ("LICENSE", "install.js", "package.json", "docs/CAD_STUDIO_USER_MA
 
 
 def release_version(root: Path) -> str:
-    """技能包和桌面程序使用同一个发布版本。"""
+    """校验独立 Skill 仓库的 MCP 清单，包含桌面工程时也校验其版本。"""
     skill = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
-    desktop = json.loads((root / "apps/workbench-ui/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["version"]
-    if skill != desktop or not re.fullmatch(r"\d+\.\d+\.\d+", skill):
-        raise ValueError("技能包与桌面程序版本不一致或无效")
+    desktop = root / "apps/workbench-ui/src-tauri/tauri.conf.json"
+    manifest = root / "manifest.json"
+    sources = [desktop] if desktop.is_file() else []
+    if manifest.is_file() or not sources:
+        sources.append(manifest)
+    if not re.fullmatch(r"\d+\.\d+\.\d+", skill):
+        raise ValueError("技能包版本无效")
+    for path in sources:
+        version = json.loads(path.read_text(encoding="utf-8"))["version"]
+        if version != skill:
+            raise ValueError(f"{path.name} 与技能包版本不一致")
     return skill
 
 

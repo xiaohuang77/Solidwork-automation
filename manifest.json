@@ -12,11 +12,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/wzyn20051216/solidworks-automation-skill"
+    "url": "https://github.com/xiaohuang77/Solidwork-automation"
   },
-  "homepage": "https://github.com/wzyn20051216/solidworks-automation-skill#readme",
-  "documentation": "https://github.com/wzyn20051216/solidworks-automation-skill/blob/main/mcp-server/README.md",
-  "support": "https://github.com/wzyn20051216/solidworks-automation-skill/issues",
+  "homepage": "https://github.com/xiaohuang77/Solidwork-automation#readme",
+  "documentation": "https://github.com/xiaohuang77/Solidwork-automation/blob/main/mcp-server/README.md",
+  "support": "https://github.com/xiaohuang77/Solidwork-automation/issues",
   "server": {
     "type": "python",
     "entry_point": "mcp-server/start_mcpb.ps1",

@@ -77,4 +77,3 @@ GB/T 路线默认第一角投影：俯视位于主视下方，右视位于主视
 
 新增或未封装的 SolidWorks API 先查 `references/api-lookup.md` 和官方 API Help，确认签名、
 枚举、返回值和版本差异后再实现。COM 返回 `None` 或 `False` 时返回明确状态，不伪造成功。
-

@@ -21,4 +21,3 @@ _SPEC.loader.exec_module(_MODULE)
 __all__ = [name for name in vars(_MODULE) if not name.startswith("_")]
 for _name in __all__:
     globals()[_name] = getattr(_MODULE, _name)
-

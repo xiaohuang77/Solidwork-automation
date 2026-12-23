@@ -19,4 +19,3 @@ def __getattr__(name):
     value = getattr(import_module("." + module, __name__), name)
     globals()[name] = value
     return value
-
