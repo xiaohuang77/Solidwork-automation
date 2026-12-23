@@ -72,6 +72,10 @@ _CONCEPTS: tuple[tuple[str, ...], ...] = (
     ("制造性检查", "可制造性", "制造性", "制造检查", "加工", "machining", "dfm"),
     ("设计规则", "设计审计", "设计检查", "电机选型", "扭矩核验", "design audit", "design rules", "motor sizing", "drc"),
     ("高级几何", "曲面审查", "advanced geometry"),
+    ("原生放样", "放样凸台", "native loft"),
+    ("无特征", "导入实体", "可编辑性", "草图约束", "editability"),
+    ("尺寸联动", "关联尺寸", "参数方程式", "方程式", "link dimensions", "link dimensions with native equations"),
+    ("孔轴阵列", "按孔轴", "圆柱面选轴", "cylindrical face"),
     ("放样", "loft"),
     ("曲面", "加厚", "knit", "thicken", "surface"),
     # 线缆与路由

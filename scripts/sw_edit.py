@@ -1,6 +1,8 @@
 """Project-centric editing helpers: dimension discovery and local feature repair."""
 from __future__ import annotations
 
+import math
+
 try:
     from .sw_connect import create_empty_dispatch_variant, get_com_member
 except ImportError:
@@ -83,17 +85,28 @@ def feature_dimensions(model, feature, limit=200):
         except Exception:
             name = ""
         if name:
-            value_mm = None
+            values = {"value_mm": None, "unit": "unknown"}
             try:
                 parameter = model.Parameter(name)
                 if parameter is not None:
-                    value_mm = round(float(parameter.SystemValue) * 1000.0, 4)
+                    raw = float(parameter.SystemValue)
+                    kind = get_com_member(parameter, "GetType", default=None)
+                    if type(kind) is not int:
+                        values.update(system_value=raw)
+                    elif kind == 0:
+                        values.update(unit="mm", value_mm=round(raw * 1000.0, 4))
+                    elif kind == 1:
+                        values.update(unit="deg", value_deg=round(math.degrees(raw), 6))
+                    elif kind == 2:
+                        values.update(unit="integer", value=int(raw) if raw.is_integer() else raw)
+                    else:
+                        values.update(system_value=raw)
             except Exception:
-                value_mm = None
+                pass
             entries.append(
                 {
                     "name": name,
-                    "value_mm": value_mm,
+                    **values,
                     "feature": str(get_com_member(feature, "Name") or ""),
                     "feature_type": _feature_type(feature),
                 }
@@ -114,7 +127,7 @@ def list_feature_dimensions(model, feature_name, limit=200):
 
 
 def list_dimensions(model, limit=200):
-    """@brief 按特征树顺序列出全部可编辑尺寸（本地化名称，按名称去重）。"""
+    """@brief 按名称去重列出显示尺寸和单位，方程式控制的尺寸也会出现。"""
     limit = max(1, int(limit))
     dimensions = []
     seen = set()
@@ -122,7 +135,7 @@ def list_dimensions(model, limit=200):
     for feature in iter_features(model):
         if _feature_type(feature) in _FOLDER_TYPES:
             continue
-        for entry in feature_dimensions(model, feature, limit=limit):
+        for entry in feature_dimensions(model, feature, limit=limit+1):
             if entry["name"] in seen:
                 continue
             if len(dimensions) >= limit:

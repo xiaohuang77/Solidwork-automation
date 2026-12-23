@@ -6,6 +6,8 @@ SolidWorks 是 Windows 桌面 COM 应用，不适合远程多客户端并发；�
 
 除 `stdio` 外，还可用 `--transport streamable-http` 把同一套工具以 HTTP 方式暴露，供**不在同一台机器上**的 MCP 客户端连接（例如 Linux 上的 agent 远程驱动 Windows 上的 SolidWorks）。此时全局串行锁依然生效，请仍然只接一个客户端。
 
+双截面放样、孔轴阵列和尺寸联动的示例、试用范围及重开核验见 [可编辑零件重建](../references/native-editable-parts.md)。`solidworks_inspect_editability` 和 `solidworks_list_dimensions` 也可传 `document_target` 校验活动文档。更新本机脚本后，新启动的 stdio 服务会读取新版注册表。
+
 ## 环境要求
 
 - Windows 10/11
@@ -32,7 +34,7 @@ python mcp-server\server.py
 
 ## 工具发现模式（默认）
 
-默认 `SW_MCP_DISCOVERY=search`：`tools/list` 只暴露三个发现入口，72 个原生工具可按需检索。
+默认 `SW_MCP_DISCOVERY=search`：`tools/list` 只暴露三个发现入口，75 个原生工具可按需检索。
 默认信任客户端已取得当前任务授权，任务内调用不再逐次请求服务端批准；需要更严格控制时
 可启用 `server` 模式。初始工具列表体积可通过
 `python -m pytest -q tests/test_mcp_discovery_quality.py` 验证。
@@ -45,7 +47,7 @@ python mcp-server\server.py
 
 直接点名调用被隐藏的原生工具同样会经过网关，未知工具一律拒绝。
 
-需要客户端逐工具展示权限提示时，用 `SW_MCP_DISCOVERY=full` 显示全部 72 个命名工具。
+需要客户端逐工具展示权限提示时，用 `SW_MCP_DISCOVERY=full` 显示全部 75 个命名工具。
 两种模式共用同一套执行检查；`stdio` 和 `--transport streamable-http` 行为一致。
 
 ### 环境变量
@@ -126,7 +128,7 @@ python scripts\validate_mcp.py --mode search
 ```
 
 发现模式校验会确认 3 个入口可见、每个必需工具都能按名称检索并读到 Schema；完整模式校验
-72 个工具全部可见。
+75 个工具全部可见。
 
 ## HTTP 传输（streamable-http）
 
@@ -178,7 +180,7 @@ python mcp-server\server.py --transport streamable-http --host 0.0.0.0 --port 80
 - 读取适配复用既有 Artifact Ledger；文件改变、目录越界或任意路径参数均不能作为已验证产物读取。
 
 远端输入仍需预先放到 CAD 主机；产物读取接口只服务已有交付文件。
-工具**当前共 72 个**。发现模式下这些工具不出现在 `tools/list` 中，但检索、Schema 读取和执行行为与完整模式一致。`cadstudio_list_drc_rules` 列出设计审计规则；`cadstudio_check_drc` 检查中性文档并写报告，属于写操作，严格模式需要审批。API 查证可按需配置依赖，其权限行为见上文。
+工具**当前共 75 个**。发现模式下这些工具不出现在 `tools/list` 中，但检索、Schema 读取和执行行为与完整模式一致。`cadstudio_list_drc_rules` 列出设计审计规则；`cadstudio_check_drc` 检查中性文档并写报告，属于写操作，严格模式需要审批。API 查证可按需配置依赖，其权限行为见上文。
 
 ## Windows MCPB 扩展
 
@@ -313,8 +315,12 @@ claude mcp add --scope user solidworks -- python C:\path\to\solidworks-automatio
 | `solidworks_inspect_configurations` | 读取配置清单和当前活动配置 | 否 |
 | `solidworks_create_configuration` | 用 AddConfiguration3 创建/复用配置，可激活、重建、保存并回读 | 是 |
 | `solidworks_activate_configuration` | 切换配置并用活动配置名和重建结果回读验证 | 是 |
-| `solidworks_update_dimension` | 按准确尺寸名修改参数，返回修改前后、重建和保存证据；传 `component` 时在活动装配体内就地修改该组件并保存零件文件 | 是 |
-| `solidworks_list_dimensions` | 按特征树列出本地化尺寸名与当前值，可按 `component` 在装配上下文读取 | 否 |
+| `solidworks_inspect_editability` | 检查活动零件或指定组件的基体、草图约束、方程式目标和尺寸单位 | 否 |
+| `solidworks_native_loft` | 在单实体上用两个平行凸多边形截面建立原生放样凸台，不自动保存 | 是 |
+| `solidworks_pattern` | 线性或圆周阵列。可用 `cylinder_axis` 指定唯一圆柱面的轴上一点、方向和半径 | 是 |
+| `solidworks_link_dimensions` | 在单配置零件上添加保持当前几何的线性尺寸联动，不自动保存 | 是 |
+| `solidworks_update_dimension` | 按准确尺寸名修改线性尺寸，角度和阵列数会被拒绝，回读不符时不保存，返回修改前后、重建和保存证据；传 `component` 时在活动装配体内就地修改该组件并保存零件文件 | 是 |
+| `solidworks_list_dimensions` | 按特征树列出本地化尺寸名和单位，长度用 `value_mm`，角度用 `value_deg`，阵列数量用 `value`。支持 `component` | 否 |
 | `solidworks_delete_feature` | 只删除一个出错特征并重建，保留其他特征和配合，用于局部返修 | 是，删除特征 |
 | `solidworks_extrude_sketch` | 复用已有草图重新拉伸/切除，用于局部返修而不整件重建 | 是 |
 | `solidworks_set_custom_properties` | 写入并回读文件级或配置级自定义属性 | 是 |

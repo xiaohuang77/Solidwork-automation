@@ -10,6 +10,9 @@ class FakeVariant:
 
 
 class FakeDimension:
+    def GetType(self):
+        return 0  # swDimensionParamTypeDoubleLinear
+
     def __init__(self):
         self.values = {"默认": 0.01, "加工": 0.02}
         self.current = "默认"

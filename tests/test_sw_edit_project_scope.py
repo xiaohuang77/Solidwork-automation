@@ -11,6 +11,9 @@ from sw_edit import list_dimensions  # noqa: E402
 
 
 class FakeParameter:
+    def GetType(self):
+        return 0  # swDimensionParamTypeDoubleLinear
+
     def __init__(self, value_mm):
         self.SystemValue = value_mm / 1000.0
 

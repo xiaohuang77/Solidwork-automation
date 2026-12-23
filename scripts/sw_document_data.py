@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -221,7 +222,7 @@ def update_dimension_mm(
     """
     if not dimension_name.strip():
         raise ValueError("dimension_name 不能为空")
-    if value_mm <= 0:
+    if not math.isfinite(value_mm) or value_mm <= 0:
         raise ValueError("value_mm 必须大于 0")
     if configuration_mode not in SET_VALUE_MODES:
         raise ValueError(f"不支持的配置范围: {configuration_mode}")
@@ -229,6 +230,9 @@ def update_dimension_mm(
     dimension = model.Parameter(dimension_name)
     if dimension is None:
         raise LookupError(f"找不到尺寸: {dimension_name}")
+    kind = get_com_member(dimension, "GetType", default=None)
+    if type(kind) is not int or kind != 0:
+        raise ValueError("毫米接口只接受线性尺寸，请勿用它修改角度、阵列数量或其他非长度参数")
 
     requested_names = [str(name).strip() for name in (configuration_names or []) if str(name).strip()]
     if configuration_mode == "specific" and not requested_names:
@@ -267,10 +271,14 @@ def update_dimension_mm(
         if evidence_names
         else {"current": _dimension_value_mm(dimension)}
     )
-    save_success = bool(save_document(model)) if save and status_code == 0 and rebuild_success else not save
-    success = status_code == 0 and rebuild_success and save_success
+    verified = bool(after) and all(math.isclose(value, value_mm, rel_tol=1e-9, abs_tol=1e-6)
+                                   for value in after.values())
+    ready = status_code == 0 and rebuild_success and verified
+    save_success = bool(save_document(model)) if save and ready else not save
+    success = ready and save_success
     return {
         "success": success,
+        "value_verified": verified,
         "dimension": dimension_name,
         "configuration_mode": configuration_mode,
         "configuration_names": requested_names,

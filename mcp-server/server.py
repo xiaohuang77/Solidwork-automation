@@ -718,6 +718,35 @@ class SolidWorksShellInput(BaseInput):
     response_format: ResponseFormat = Field(default=ResponseFormat.JSON, description="Return format.")
 
 
+class SolidWorksCylinderAxis(BaseInput):
+    point_mm: tuple[float, float, float] = Field(..., description="Any point on axis, model XYZ in mm.")
+    direction: tuple[float, float, float] = Field(..., description="Axis direction, either sign.")
+    radius_mm: float = Field(..., gt=0, le=100000, allow_inf_nan=False)
+
+
+class SolidWorksNativeLoftInput(BaseInput):
+    name: str = Field(..., min_length=1, max_length=60, description="Unique feature name, letters, numbers, _ or -.")
+    plane: str = Field(..., min_length=1, max_length=120, description="Exact localized reference plane name.")
+    start_mm: float = Field(..., ge=-100000, le=100000, description="Signed offset of first section from plane.")
+    end_mm: float = Field(..., ge=-100000, le=100000, description="Signed offset of last section from the SAME plane.")
+    start_uv_mm: list[tuple[float, float]] = Field(..., min_length=3, max_length=32, description="Convex polygon in local sketch coordinates, no repeated endpoint.")
+    end_uv_mm: list[tuple[float, float]] = Field(..., min_length=3, max_length=32, description="Same winding, corresponding vertices in local sketch coordinates.")
+    response_format: ResponseFormat = ResponseFormat.JSON
+
+
+class SolidWorksDimensionLink(BaseInput):
+    target: str = Field(..., min_length=3, max_length=240, description="Existing local linear dimension, e.g. D2@HoleSketch.")
+    source: str = Field(..., min_length=3, max_length=240, description="Driving local dimension name.")
+    add_dimension: Optional[str] = Field(default=None, min_length=3, max_length=240, description="Optional second linear dimension to add.")
+    offset_mm: float = Field(default=0, ge=-100000, le=100000, allow_inf_nan=False)
+
+
+class SolidWorksLinkDimensionsInput(BaseInput):
+    links: list[SolidWorksDimensionLink] = Field(..., min_length=1, max_length=64, description="Independent equations preserving the current values. Do not pass arbitrary expressions.")
+    response_format: ResponseFormat = ResponseFormat.JSON
+
+
+
 class SolidWorksPatternInput(BaseInput):
     """Input for a linear or circular pattern of an existing feature."""
 
@@ -727,8 +756,9 @@ class SolidWorksPatternInput(BaseInput):
     spacing_mm: float = Field(default=10.0, gt=0.0, description="Linear spacing between instances, mm.")
     direction: Literal["x", "y", "z"] = Field(default="x", description="Linear pattern direction.")
     axis_name: Optional[str] = Field(
-        default=None, max_length=240, description="Circular pattern axis: a reference axis name or edge."
+        default=None, max_length=240, description="Circular pattern axis: exact reference axis name."
     )
+    cylinder_axis: Optional[SolidWorksCylinderAxis] = Field(default=None, description="Unique cylindrical face instead of axis_name.")
     angle_deg: float = Field(default=360.0, gt=0.0, le=360.0, description="Circular pattern total angle, degrees.")
     equal_spacing: bool = Field(default=True, description="Circular pattern equal spacing.")
     response_format: ResponseFormat = Field(default=ResponseFormat.JSON, description="Return format.")
@@ -2702,10 +2732,12 @@ def solidworks_shell(params: SolidWorksShellInput) -> str:
     annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
 )
 def solidworks_pattern(params: SolidWorksPatternInput) -> str:
-    """Create a linear or circular pattern of an existing feature (e.g. a hole or boss)."""
+    """Create a linear or circular pattern of an existing feature using a reference axis or unique cylindrical face. 孔轴阵列。"""
 
     def op():
         sw, model = _active_part_required()
+        if params.cylinder_axis is not None and (params.pattern_type != "circular" or params.axis_name):
+            raise ValueError("圆柱面选轴只适用于圆周阵列，且不能同时提供轴名")
         if params.pattern_type == "linear":
             direction = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}[params.direction]
             feature = linear_pattern(
@@ -2714,13 +2746,14 @@ def solidworks_pattern(params: SolidWorksPatternInput) -> str:
                 mm(params.spacing_mm), params.count,
             )
         else:
-            if not params.axis_name:
-                return {
-                    "status": "error",
-                    "suggestion": "Circular pattern requires axis_name (a reference axis or a circular edge).",
-                }
+            axis = params.axis_name
+            if params.cylinder_axis is not None:
+                from scripts.sw_native_features import cylinder_face
+                axis = cylinder_face(model, **params.cylinder_axis.model_dump())
+            elif not axis:
+                raise ValueError("圆周阵列须指定 axis_name 或 cylinder_axis")
             feature = circular_pattern(
-                model, params.feature_name, params.axis_name,
+                model, params.feature_name, axis,
                 math.radians(params.angle_deg), params.count, params.equal_spacing,
             )
         try:
@@ -3419,12 +3452,61 @@ def solidworks_activate_configuration(params: SolidWorksConfigurationActivateInp
 
 
 @mcp.tool(
+    name="solidworks_inspect_editability",
+    title="Inspect Part Editability and Imported Features",
+    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
+def solidworks_inspect_editability(params: SolidWorksDimensionListInput) -> str:
+    """Inspect editability of a part or component. Report imported features, sketch constraints, Fix, dimensions and equation targets. 无特征零件与草图可编辑性检查。"""
+    def op():
+        from scripts.sw_native_features import inspect_editability
+        _, model, scope = _active_edit_model(params.component)
+        return {**inspect_editability(model, params.limit), "scope": scope,
+                "component": params.component or None, "document": _model_summary(model)}
+
+    return _run_locked(op, params.response_format)
+
+
+@mcp.tool(
+    name="solidworks_native_loft",
+    title="Create Native SolidWorks Loft",
+    annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+)
+def solidworks_native_loft(params: SolidWorksNativeLoftInput) -> str:
+    """Create a native loft boss from two parallel convex polygons on a single solid. 原生放样凸台。Pilot, no save. A failure can leave partial features, inspect before retrying."""
+    def op():
+        from scripts.sw_native_features import native_loft
+        _, model = _active_part_required()
+        return {**native_loft(model, **params.model_dump(exclude={"response_format"})),
+                "document": _model_summary(model), "save_requested": False}
+
+    return _run_locked(op, params.response_format)
+
+
+@mcp.tool(
+    name="solidworks_link_dimensions",
+    title="Link Dimensions with Native Equations",
+    annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+)
+def solidworks_link_dimensions(params: SolidWorksLinkDimensionsInput) -> str:
+    """Link dimensions by equations without changing current values. 尺寸联动与参数方程式。Single-configuration active part only. Pilot, no save."""
+    def op():
+        from scripts.sw_native_features import link_dimensions
+        _, model = _active_part_required()
+        return {**link_dimensions(model, [r.model_dump() for r in params.links]),
+                "document": _model_summary(model)}
+
+    return _run_locked(op, params.response_format)
+
+
+
+@mcp.tool(
     name="solidworks_update_dimension",
     title="Update Named SolidWorks Dimension",
     annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 )
 def solidworks_update_dimension(params: SolidWorksDimensionUpdateInput) -> str:
-    """Update an exact named dimension, rebuild, optionally save, and return before/after evidence."""
+    """Update an exact named linear dimension in mm, rebuild, optionally save, and return before/after evidence."""
 
     def op():
         _sw, model, scope = _active_edit_model(params.component)
@@ -3451,7 +3533,7 @@ def solidworks_update_dimension(params: SolidWorksDimensionUpdateInput) -> str:
     annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 )
 def solidworks_list_dimensions(params: SolidWorksDimensionListInput) -> str:
-    """List named dimensions so the agent can edit geometry in place instead of rebuilding it."""
+    """List displayed dimensions with units. Only linear sizes use value_mm. Equation targets may be driven."""
 
     def op():
         _sw, model, scope = _active_edit_model(params.component)

@@ -195,6 +195,10 @@ from sw_connect import connect_solidworks, mm, deg, new_document
 17. 当一个需求同时跨越零件、孔槽/圆角、装配 Mate、Motion、工程图/BOM 和多格式交付中的两个以上工程域时，调用 `apps/desktop/cad_workbench/engineering_orchestrator.py` 生成阶段 DAG。必须按依赖串行执行关键 CAD 写操作，每阶段独立保存产物和验收证据；局部修改只重规划受影响阶段及其后继，禁止把整项工程塞进一条超长 Prompt 后一次性宣称完成。
 18. 工程包含装配体或多零件时，默认按项目式修改：保持一个装配体打开，用 `solidworks_list_dimensions(component=...)` 找到组件尺寸，再用 `solidworks_update_dimension(component=..., save=true)` 就地修改并只保存零件文件；不要关闭装配体、逐个重开零件重建。新建预期会返修的零件时，给 `solidworks_sketch_and_extrude` 传 `fully_define=true` 并保存返回的尺寸名。只有拓扑或外部参考确实损坏时，才用 `solidworks_delete_feature` 删除出错特征，再用 `solidworks_extrude_sketch` 复用保留的草图重建；整件重建是最后手段。
 
+### 无特征零件、同面齿与原生尺寸联动
+
+遇到输入实体、无特征 SLDPRT、要求后续修改尺寸、原生放样、按孔轴阵列或孔距联动时，读取 [可编辑零件重建](references/native-editable-parts.md)。先用 `solidworks_inspect_editability` 检查来源和可复用特征。确认缺少原生历史且需要参数化时，在副本中重建。SW 2021 的“输入1”可显示为 `BaseBody`。原生双截面凸台使用 `solidworks_native_loft`，按圆柱面阵列使用 `solidworks_pattern.cylinder_axis`，线性联动使用 `solidworks_link_dimensions`。只用毫米接口修改长度，保存重开后核对联动几何。上述新建能力为 pilot，需人工复核。
+
 ### 项目式修改优先（SW2026 实测）
 
 - 120×80 板（4 孔 + 槽）改厚度：就地改尺寸 0.44s；删一个孔并从保留草图重切 1.6s；整件重建 23.4s，且多 1 个文档、多约 555MB 私有内存。

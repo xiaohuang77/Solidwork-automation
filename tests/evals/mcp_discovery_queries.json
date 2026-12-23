@@ -2,6 +2,9 @@
   "version": 1,
   "note": "发现模式检索评测集。每个工具至少一条真实说法；no_match 用于确认无匹配时不会硬猜。",
   "cases": [
+    {"id": "native-loft", "query": "创建原生放样凸台", "expect": "solidworks_native_loft", "top1": true},
+    {"id": "inspect-editability", "query": "检查无特征零件的可编辑性", "expect": "solidworks_inspect_editability", "top1": true},
+    {"id": "link-dimensions", "query": "用方程式实现尺寸联动", "expect": "solidworks_link_dimensions", "top1": true},
     {"id": "resolve-backend", "query": "这个模型该用哪个后端语言生成", "expect": "cadstudio_resolve_backend", "top1": true},
     {"id": "write-open-format", "query": "不用 SolidWorks 直接写一个 STEP 文件", "expect": "cadstudio_write_open_format", "top1": true},
     {"id": "dxf-preview-scene", "query": "把 DXF 转成预览场景 JSON", "expect": "cadstudio_build_dxf_preview_scene", "top1": true},

@@ -71,7 +71,7 @@
     {
       "id": "solidworks_standard_automation",
       "label": "SolidWorks 常规模型、装配、工程图和导出",
-      "capability_ids": ["part_and_features", "external_spur_gear_geometry", "holes_and_finishing", "assembly_and_mates", "drawing_dimension_insertion", "export_delivery"],
+      "capability_ids": ["part_and_features", "native_editable_loft_links", "external_spur_gear_geometry", "holes_and_finishing", "assembly_and_mates", "drawing_dimension_insertion", "export_delivery"],
       "candidates": [
         {"backend": "solidworks-com-pywin32", "semantics": "exact_automation", "priority": 10},
         {"backend": "solidworks-com-comtypes", "semantics": "exact_automation", "priority": 20},
@@ -294,6 +294,16 @@
       "verified_versions": ["2024", "2026"],
       "dependencies": ["SolidWorks", "pywin32", "comtypes"],
       "limitations": ["复杂曲面、模具和高级拓扑引用不属于无人值守能力"],
+      "allowed_modes": ["interactive", "reviewed"]
+    },
+    {
+      "id": "native_editable_loft_links",
+      "label": "原生双截面凸台、孔轴阵列和线性尺寸联动",
+      "level": "pilot",
+      "backends": ["solidworks-com"],
+      "verified_versions": [],
+      "dependencies": ["SolidWorks", "pywin32", "comtypes"],
+      "limitations": ["仅支持平行凸多边形截面、唯一圆柱面和单配置本地线性关系。新建后需检查特征、重开和试改。"],
       "allowed_modes": ["interactive", "reviewed"]
     },
     {
