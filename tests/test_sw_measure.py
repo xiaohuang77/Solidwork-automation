@@ -12,18 +12,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-sys.modules.setdefault(
-    "sw_preflight",
-    types.SimpleNamespace(
-        import_com_dependencies=lambda: (
-            types.SimpleNamespace(VT_DISPATCH=9, VT_BYREF=16384, VT_I4=3),
-            types.SimpleNamespace(),
-            lambda *args: None,
-        )
-    ),
-)
-
-
 def fake_get_com_member(obj, attr_name, *args):
     """测试用 COM 成员读取器，兼容属性/方法两种形态。"""
     member = getattr(obj, attr_name)
@@ -37,17 +25,30 @@ def fake_get_com_member(obj, attr_name, *args):
     return member
 
 
-sys.modules.setdefault(
-    "sw_connect",
-    types.SimpleNamespace(
-        get_com_member=fake_get_com_member,
-        create_empty_dispatch_variant=lambda: None,
-        mm=lambda value: value / 1000.0,
-        deg=lambda value: value * 3.141592653589793 / 180.0,
-    ),
-)
+with pytest.MonkeyPatch.context() as patch:
+    patch.setitem(sys.modules,
+        "sw_preflight",
+        types.SimpleNamespace(
+            import_com_dependencies=lambda: (
+                types.SimpleNamespace(VT_DISPATCH=9, VT_BYREF=16384, VT_I4=3),
+                types.SimpleNamespace(),
+                lambda *args: None,
+            )
+        ),
+    )
 
-import sw_measure  # noqa: E402
+
+    patch.setitem(sys.modules,
+        "sw_connect",
+        types.SimpleNamespace(
+            get_com_member=fake_get_com_member,
+            create_empty_dispatch_variant=lambda: None,
+            mm=lambda value: value / 1000.0,
+            deg=lambda value: value * 3.141592653589793 / 180.0,
+        ),
+    )
+
+    import sw_measure  # noqa: E402
 
 
 class FakeMassProperty:

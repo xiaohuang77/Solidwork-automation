@@ -30,14 +30,14 @@ def fake_get_com_member(obj, attr_name, *args, default=None):
     return member
 
 
-if "sw_connect" not in sys.modules:
-    sys.modules["sw_connect"] = types.SimpleNamespace(
+with pytest.MonkeyPatch.context() as patch:
+    patch.setitem(sys.modules, "sw_connect", types.SimpleNamespace(
         get_com_member=fake_get_com_member,
         connect_solidworks=lambda *a, **k: None,
         open_document=lambda *a, **k: None,
-    )
+    ))
 
-import sw_identity  # noqa: E402
+    import sw_identity  # noqa: E402
 
 
 class FakeSurface:
